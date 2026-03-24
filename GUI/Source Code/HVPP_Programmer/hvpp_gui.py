@@ -638,6 +638,18 @@ class HVPPConfiguratorGUI:
         self.efuse_entry.delete(0, tk.END)
         self.lock_entry.delete(0, tk.END)
 
+    @staticmethod
+    def _normalize_memory_name(memory_type: str) -> str:
+        """Normalize memory type name for display.
+
+        Args:
+            memory_type: Memory type string ('flash', 'Flash', 'eeprom', etc.)
+
+        Returns:
+            Normalized name: 'Flash' or 'EEPROM'
+        """
+        return "Flash" if memory_type.lower() == "flash" else "EEPROM"
+
     def _show_toast(self, message: str, bg_color: str = "#4CAF50", duration: int = 5000):
         """
         Display a temporary toast notification at the top of the window
@@ -793,8 +805,9 @@ class HVPPConfiguratorGUI:
                 result = self.programmer.programmer_communicate(HVPPCommand.END, "")
                 self._handle_programmer_response(
                     result,
-                    "HVPP mode has ended successfully.",
-                    error_context="end HVPP mode"
+                    "✓ HVPP mode has ended successfully",
+                    error_context="end HVPP mode",
+                    use_toast=True
                 )
             except serial.SerialException:
                 # Connection already lost, no need to show error
@@ -1012,8 +1025,9 @@ class HVPPConfiguratorGUI:
         command: str,
         filename: str,
         success_message: str,
-        hvpp_command: HVPPCommand = HVPPCommand.READ_MEMORY,
+        hvpp_command: HVPPCommand,
         auto_verify: bool = False,
+        is_auto_verify: bool = False,
     ):
         """Start memory operation in a background thread.
 
@@ -1024,6 +1038,7 @@ class HVPPConfiguratorGUI:
             success_message: Message on success
             hvpp_command: HVPP command type
             auto_verify: If True and write succeeds, automatically verify
+            is_auto_verify: If True, this is an auto-verify after write
         """
         if self._operation_thread and self._operation_thread.is_alive():
             return
@@ -1068,18 +1083,31 @@ class HVPPConfiguratorGUI:
                         )
                     else:
                         # Regular exception message
-                        messagebox.showerror("Error", f"{label} failed: {error_msg}")
+                        # If this is auto-verify after write, inform that write succeeded
+                        if is_auto_verify:
+                            memory_type = command.split(":", 1)[0]
+                            memory_name = self._normalize_memory_name(memory_type)
+                            messagebox.showwarning("Warning",
+                                f"{memory_name} memory write successful, but verification failed: {error_msg}")
+                        else:
+                            messagebox.showerror("Error", f"{label} failed: {error_msg}")
                 self._clear_progress()
                 return
 
             # Check if operation succeeded
-            success = self._handle_programmer_response(
-                result,
-                success_message,
-                error_context=label,
-                success_title="Success",
-                generic_error=f"{label} failed."
-            )
+            # Don't show success message for write if auto_verify is enabled
+            if auto_verify and hvpp_command == HVPPCommand.WRITE_MEMORY:
+                # Parse response but don't show message yet
+                success, _ = self._parse_programmer_response(result)
+            else:
+                # Show success message normally
+                success = self._handle_programmer_response(
+                    result,
+                    success_message,
+                    error_context=label,
+                    success_title="Success",
+                    generic_error=f"{label} failed."
+                )
             self._clear_progress()
 
             # Auto-verify after successful write
@@ -1087,17 +1115,24 @@ class HVPPConfiguratorGUI:
                 # Extract memory type from command (format: "memory_type:filename")
                 memory_type = command.split(":", 1)[0]
                 # Normalize memory type name (Flash or EEPROM)
-                memory_name = "Flash" if memory_type.lower() == "flash" else "EEPROM"
+                memory_name = self._normalize_memory_name(memory_type)
                 verify_label = f"Vérification {memory_name}"
 
                 self.root.after(500, lambda: self._start_memory_operation(
                     label=verify_label,
                     command=command,
                     filename=filename,
-                    success_message=f"{memory_name} memory verification successful after write!",
+                    success_message=f"{memory_name} memory write and verification successful!",
                     hvpp_command=HVPPCommand.VERIFY_MEMORY,
                     auto_verify=False,  # Don't verify the verification!
+                    is_auto_verify=True,  # This is an auto-verify after write
                 ))
+            elif not success and is_auto_verify:
+                # Verification failed after write - inform that write succeeded
+                memory_type = command.split(":", 1)[0]
+                memory_name = self._normalize_memory_name(memory_type)
+                messagebox.showwarning("Warning",
+                    f"{memory_name} memory write successful, but verification failed.")
 
         def worker():
             try:
