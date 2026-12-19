@@ -10,6 +10,7 @@ import time
 import threading
 from enum import Enum
 from typing import Callable, Optional, TypedDict
+from i18n import _
 
 # Debug messages control variable
 DEBUG_PRINT = False
@@ -42,6 +43,13 @@ class HVPPCommand(Enum):
     END = 99
     # Python-only operations (not sent to firmware)
     VERIFY_MEMORY = 100
+    WRITE_VERIFY_MEMORY = 101
+    ERASE_WRITE_MEMORY = 102
+    ERASE_WRITE_VERIFY_MEMORY = 103
+
+
+class WriteVerificationError(RuntimeError):
+    """Writing succeeded, but the subsequent verification failed."""
 
 
 class AtmelHighVoltageParallelProgrammer:
@@ -109,12 +117,12 @@ class AtmelHighVoltageParallelProgrammer:
 
         # Get chip properties
         if chip not in self.CHIP_PROPERTIES:
-            raise ValueError(f"Unknown chip: {chip}")
+            raise ValueError(_("Unknown chip: {chip}", chip=chip))
 
         self.chip_props = self.CHIP_PROPERTIES[chip]
         self.chip_id = self.chip_props["chip_id"]
         self.data_received_ready = False
-        self.firmware_info = ""  # Stocker les infos du firmware
+        self.firmware_info = ""
 
         try:
             self.serial_port = serial.Serial(
@@ -165,7 +173,7 @@ class AtmelHighVoltageParallelProgrammer:
                 time.sleep(0.1)
 
             if not startup_received:
-                error_msg = f"Microcontroller did not send expected startup message. Received: '{startup_buffer.strip()}'"
+                error_msg = _("Microcontroller did not send expected startup message. Received: '{response}'", response=startup_buffer.strip())
                 if DEBUG_PRINT:
                     print(error_msg)
                 self.serial_port.close()
@@ -236,7 +244,7 @@ class AtmelHighVoltageParallelProgrammer:
         elif cmd == HVPPCommand.WRITE_LOCK_BYTE:
             result = self._send_command("06", "", 0)
         elif cmd == HVPPCommand.CHIP_ERASE:
-            result = self._send_command("07", "", 0)
+            result = self._erase_chip()
         elif cmd == HVPPCommand.READ_CALIBRATION_BYTE:
             result = self._send_command("08", "", 2)
         elif cmd == HVPPCommand.READ_MEMORY:
@@ -248,7 +256,7 @@ class AtmelHighVoltageParallelProgrammer:
                 print(f"READ_MEMORY parameters: '{parameters}'")
             parts = parameters.split(":", 2)
             if len(parts) < 2:
-                raise ValueError("Invalid READ_MEMORY parameters. Expected format: 'flash:filename' or 'flash:filename:num_pages'")
+                raise ValueError(_("Invalid READ_MEMORY parameters. Expected format: 'flash:filename' or 'flash:filename:num_pages'"))
 
             memory_type = parts[0]
             filename = parts[1]
@@ -263,46 +271,121 @@ class AtmelHighVoltageParallelProgrammer:
                 self._read_eeprom_memory(filename, progress_callback, stop_event, num_pages)
                 result = "0"  # Success
             else:
-                raise ValueError(f"Unknown memory type: {memory_type}")
+                raise ValueError(_("Unknown memory type: {memory}", memory=memory_type))
         elif cmd == HVPPCommand.WRITE_MEMORY:
-            # Parameters format: "memory_type:filename"
-            if DEBUG_PRINT:
-                print(f"WRITE_MEMORY parameters: '{parameters}'")
-            parts = parameters.split(":", 1)
-            if len(parts) != 2:
-                raise ValueError("Invalid WRITE_MEMORY parameters. Expected format: 'flash:filename' or 'eeprom:filename'")
+            result = self._write_memory_command(parameters, progress_callback, stop_event)
+        elif cmd in (HVPPCommand.ERASE_WRITE_MEMORY, HVPPCommand.ERASE_WRITE_VERIFY_MEMORY):
+            memory_type, separator, filename = parameters.partition(":")
+            if not separator or not filename:
+                raise ValueError(_("Invalid WRITE_MEMORY parameters. Expected format: 'flash:filename' or 'eeprom:filename'"))
+            if memory_type.lower() != "flash":
+                raise ValueError(_("Chip erase before write is only supported for Flash memory."))
+            if stop_event and stop_event.is_set():
+                self._handle_operation_stop()
 
-            memory_type, filename = parts
-            if DEBUG_PRINT:
-                print(f"WRITE_MEMORY parsed -> memory_type='{memory_type}', filename='{filename}'")
-            if memory_type.lower() == "flash":
-                result = self._write_flash_memory(filename, progress_callback, stop_event)
-            elif memory_type.lower() == "eeprom":
-                result = self._write_eeprom_memory(filename, progress_callback, stop_event)
+            result = self._erase_chip()
+            if result != "0":
+                details = result[2:].strip() if result.startswith("1 ") else repr(result)
+                return "1 " + _("Failed to erase chip: {error}", error=details)
+
+            if stop_event and stop_event.is_set():
+                self._handle_operation_stop()
+            if cmd == HVPPCommand.ERASE_WRITE_VERIFY_MEMORY:
+                result = self._write_verify_memory(parameters, progress_callback, stop_event)
             else:
-                raise ValueError(f"Unknown memory type: {memory_type}")
+                result = self._write_memory_command(parameters, progress_callback, stop_event)
+        elif cmd == HVPPCommand.WRITE_VERIFY_MEMORY:
+            result = self._write_verify_memory(parameters, progress_callback, stop_event)
         elif cmd == HVPPCommand.VERIFY_MEMORY:
-            # Parameters format: "memory_type:filename"
-            if DEBUG_PRINT:
-                print(f"VERIFY_MEMORY parameters: '{parameters}'")
-            parts = parameters.split(":", 1)
-            if len(parts) != 2:
-                raise ValueError("Invalid VERIFY_MEMORY parameters. Expected format: 'flash:filename' or 'eeprom:filename'")
-
-            memory_type, filename = parts
-            if DEBUG_PRINT:
-                print(f"VERIFY_MEMORY parsed -> memory_type='{memory_type}', filename='{filename}'")
-            if memory_type.lower() == "flash":
-                result = self._verify_flash_memory(filename, progress_callback, stop_event)
-            elif memory_type.lower() == "eeprom":
-                result = self._verify_eeprom_memory(filename, progress_callback, stop_event)
-            else:
-                raise ValueError(f"Unknown memory type: {memory_type}")
+            result = self._verify_memory_command(parameters, progress_callback, stop_event)
         elif cmd == HVPPCommand.LOG:
             result = self._send_command("97", "", 0)
         elif cmd == HVPPCommand.END:
             result = self._send_command("99", "", 1)
 
+        return result
+
+    def _erase_chip(self) -> str:
+        """Erase the chip and return the firmware response."""
+        return self._send_command("07", "", 0)
+
+    def _write_memory_command(
+        self,
+        parameters: str,
+        progress_callback: Optional[Callable[[int, int], None]] = None,
+        stop_event: Optional[threading.Event] = None,
+    ) -> str:
+        """Write memory using command parameters in 'memory_type:filename' format."""
+        if DEBUG_PRINT:
+            print(f"WRITE_MEMORY parameters: '{parameters}'")
+        parts = parameters.split(":", 1)
+        if len(parts) != 2:
+            raise ValueError(_("Invalid WRITE_MEMORY parameters. Expected format: 'flash:filename' or 'eeprom:filename'"))
+
+        memory_type, filename = parts
+        if DEBUG_PRINT:
+            print(f"WRITE_MEMORY parsed -> memory_type='{memory_type}', filename='{filename}'")
+        if memory_type.lower() == "flash":
+            return self._write_flash_memory(filename, progress_callback, stop_event)
+        elif memory_type.lower() == "eeprom":
+            return self._write_eeprom_memory(filename, progress_callback, stop_event)
+        else:
+            raise ValueError(_("Unknown memory type: {memory}", memory=memory_type))
+
+    def _verify_memory_command(
+        self,
+        parameters: str,
+        progress_callback: Optional[Callable[[int, int], None]] = None,
+        stop_event: Optional[threading.Event] = None,
+    ) -> str:
+        """Verify memory using command parameters in 'memory_type:filename' format."""
+        if DEBUG_PRINT:
+            print(f"VERIFY_MEMORY parameters: '{parameters}'")
+        parts = parameters.split(":", 1)
+        if len(parts) != 2:
+            raise ValueError(_("Invalid VERIFY_MEMORY parameters. Expected format: 'flash:filename' or 'eeprom:filename'"))
+
+        memory_type, filename = parts
+        if DEBUG_PRINT:
+            print(f"VERIFY_MEMORY parsed -> memory_type='{memory_type}', filename='{filename}'")
+        if memory_type.lower() == "flash":
+            return self._verify_flash_memory(filename, progress_callback, stop_event)
+        elif memory_type.lower() == "eeprom":
+            return self._verify_eeprom_memory(filename, progress_callback, stop_event)
+        else:
+            raise ValueError(_("Unknown memory type: {memory}", memory=memory_type))
+
+    def _write_verify_memory(
+        self,
+        parameters: str,
+        progress_callback: Optional[Callable[[int, int], None]] = None,
+        stop_event: Optional[threading.Event] = None,
+    ) -> str:
+        """Write and verify memory without re-entering the command dispatcher."""
+        if stop_event and stop_event.is_set():
+            self._handle_operation_stop()
+        result = self._write_memory_command(parameters, progress_callback, stop_event)
+        if result != "0":
+            return result
+        if stop_event and stop_event.is_set():
+            self._handle_operation_stop()
+
+        memory_name = "Flash" if parameters.split(":", 1)[0].lower() == "flash" else "EEPROM"
+        try:
+            result = self._verify_memory_command(parameters, progress_callback, stop_event)
+        except serial.SerialException:
+            raise
+        except (RuntimeError, ValueError, OSError) as error:
+            if str(error) == "Operation stopped":
+                raise
+            raise WriteVerificationError(
+                _("{memory} memory write successful, but verification failed: {error}", memory=memory_name, error=str(error))
+            ) from error
+        if result != "0":
+            details = result[2:].strip() if result.startswith("1 ") else repr(result)
+            raise WriteVerificationError(
+                _("{memory} memory write successful, but verification failed: {error}", memory=memory_name, error=details)
+            )
         return result
 
     def _send_command(self, cmd: str, data: str, expected_length: int) -> str:
@@ -328,7 +411,7 @@ class AtmelHighVoltageParallelProgrammer:
         # Wait until expected length received
         result = self._read_response(expected_length, timeout_seconds=5.0)
         if not self.data_received_ready and DEBUG_PRINT:
-            print("Délai d'attente dépassé")
+            print("Response timed out")
         return result
 
     def _send_data(self, data: str):
@@ -502,7 +585,7 @@ class AtmelHighVoltageParallelProgrammer:
                     print(
                         f"Timeout while waiting for memory data. Received {len(data)}/{expected_bytes} bytes"
                     )
-                raise RuntimeError(f"Timeout waiting for memory data. Received {len(data)}/{expected_bytes} bytes")
+                raise RuntimeError(_("Timeout waiting for memory data. Received {received}/{expected} bytes", received=len(data), expected=expected_bytes))
 
             if self.serial_port.in_waiting > 0:
                 chunk = self.serial_port.read(self.serial_port.in_waiting)
@@ -530,7 +613,7 @@ class AtmelHighVoltageParallelProgrammer:
             print(f"Received CRC: 0x{received_crc:04X}, Calculated CRC: 0x{calculated_crc:04X}")
 
         if received_crc != calculated_crc:
-            raise RuntimeError(f"CRC check failed! Received: 0x{received_crc:04X}, Expected: 0x{calculated_crc:04X}")
+            raise RuntimeError(_("CRC check failed! Received: 0x{received:04X}, Expected: 0x{expected:04X}", received=received_crc, expected=calculated_crc))
 
         return page_data
 
@@ -570,11 +653,11 @@ class AtmelHighVoltageParallelProgrammer:
                 if not line:
                     continue
                 if not line.startswith(":"):
-                    raise ValueError(f"Invalid HEX line {line_num}: missing ':'")
+                    raise ValueError(_("Invalid HEX line {line}: missing ':'", line=line_num))
 
                 raw = line[1:]
                 if len(raw) < 10:
-                    raise ValueError(f"Invalid HEX line {line_num}: too short")
+                    raise ValueError(_("Invalid HEX line {line}: too short", line=line_num))
 
                 byte_count = int(raw[0:2], 16)
                 addr = int(raw[2:6], 16)
@@ -582,7 +665,7 @@ class AtmelHighVoltageParallelProgrammer:
                 expected_len = 8 + byte_count * 2 + 2
                 if len(raw) != expected_len:
                     raise ValueError(
-                        f"Invalid HEX line {line_num}: length {len(raw)} does not match expected {expected_len}"
+                        _("Invalid HEX line {line}: length {length} does not match expected {expected}", line=line_num, length=len(raw), expected=expected_len)
                     )
                 data_str = raw[8:8 + byte_count * 2]
                 checksum = int(raw[8 + byte_count * 2:8 + byte_count * 2 + 2], 16)
@@ -595,7 +678,7 @@ class AtmelHighVoltageParallelProgrammer:
                 calc = (0x100 - (calc & 0xFF)) & 0xFF
 
                 if calc != checksum:
-                    raise ValueError(f"HEX checksum error on line {line_num}")
+                    raise ValueError(_("HEX checksum error on line {line}", line=line_num))
 
                 match record_type:
                     case 0x00:
@@ -607,13 +690,13 @@ class AtmelHighVoltageParallelProgrammer:
                     case 0x04:
                         if byte_count != 2:
                             raise ValueError(
-                                f"Invalid extended linear address record at line {line_num}"
+                                _("Invalid extended linear address record at line {line}", line=line_num)
                             )
                         upper = int(data_str, 16) << 16
                     case 0x02:
                         if byte_count != 2:
                             raise ValueError(
-                                f"Invalid extended segment address record at line {line_num}"
+                                _("Invalid extended segment address record at line {line}", line=line_num)
                             )
                         upper = int(data_str, 16) << 4
                     case _:
@@ -797,7 +880,7 @@ class AtmelHighVoltageParallelProgrammer:
         # Parse HEX file to get expected data
         expected_memory = self._parse_intel_hex(filename)
         if not expected_memory:
-            return "1 HEX file contains no data"
+            return "1 " + _("HEX file contains no data")
 
         # Determine which pages need to be read
         addresses = list(expected_memory.keys())
@@ -832,7 +915,7 @@ class AtmelHighVoltageParallelProgrammer:
                     actual_byte = page_data[offset]
                     if expected_byte != actual_byte:
                         mismatches.append(
-                            f"0x{addr:06X}: expected 0x{expected_byte:02X}, got 0x{actual_byte:02X}"
+                            _("0x{address:06X}: expected 0x{expected:02X}, got 0x{actual:02X}", address=addr, expected=expected_byte, actual=actual_byte)
                         )
                         if len(mismatches) >= 10:  # Limit error reporting
                             break
@@ -847,7 +930,7 @@ class AtmelHighVoltageParallelProgrammer:
                 print(f"Verified {memory_label} page {page_num} ({page_index + 1}/{total_pages})")
 
         if mismatches:
-            error_summary = f"Verification failed with {len(mismatches)} mismatch(es)"
+            error_summary = _("Verification failed with {count} mismatch(es)", count=len(mismatches))
             if DEBUG_PRINT:
                 print(error_summary)
                 for err in mismatches[:5]:  # Print first 5
@@ -986,13 +1069,13 @@ class AtmelHighVoltageParallelProgrammer:
 
         memory = self._parse_intel_hex(filename)
         if not memory:
-            raise RuntimeError("HEX file contains no data")
+            raise RuntimeError(_("HEX file contains no data"))
 
         out_of_range = [addr for addr in memory if addr < 0 or addr >= total_size]
         if out_of_range:
             first_addr = min(out_of_range)
             raise RuntimeError(
-                f"HEX data contains address outside {memory_label} memory size: 0x{first_addr:06X}"
+                _("HEX data contains address outside {memory} memory size: 0x{address:06X}", memory=memory_label, address=first_addr)
             )
 
         pages: dict[int, dict[int, int]] = {}
@@ -1055,7 +1138,7 @@ class AtmelHighVoltageParallelProgrammer:
         unit_size = self._get_unit_size(memory_type)
 
         if offset + len(data) > page_size * unit_size:
-            raise RuntimeError("Offset + length exceeds page size")
+            raise RuntimeError(_("Offset + length exceeds page size"))
 
         if len(data) == 0:
             return "0"  # No data to write, return success
@@ -1066,7 +1149,7 @@ class AtmelHighVoltageParallelProgrammer:
         write_length = len(data) // unit_size
 
         if firmware_offset > 0xFF or write_length > 0xFF:
-            raise RuntimeError("Offset/length must fit in one byte")
+            raise RuntimeError(_("Offset/length must fit in one byte"))
 
         cmd = f"10{page_size:02X}{page_number:04X}{memory_type:02X}{firmware_offset:02X}{write_length:02X}"
 

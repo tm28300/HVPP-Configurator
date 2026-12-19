@@ -76,6 +76,39 @@ ou double-cliquer sur le fichier `hvpp_gui.py`
    - Effacer la puce
    - Écrire l'octet de verrouillage
 
+### Langue de l'application
+
+L'interface est disponible en **anglais** et en **français**. La langue du système
+est utilisée au démarrage : français pour une locale `fr_*` / `fr-*`, anglais
+pour toute autre langue. Sous Linux, la priorité est `LC_ALL`, `LC_MESSAGES`,
+puis `LANG` ; sous Windows, la locale système Python est utilisée en l'absence
+de ces variables.
+
+Tous les textes applicatifs ont une source anglaise. Les traductions françaises
+sont regroupées dans `translations_fr.json`, y compris les descriptions des
+fuses. Les messages et journaux bruts reçus du firmware, les noms de fichiers
+et les détails d'erreurs fournis par le système restent inchangés.
+
+Les boîtes de dialogue natives utilisent les traductions fournies par Tcl/Tk
+ou le système d'exploitation.
+
+La version affichée dans le titre et la fenêtre « À propos » est définie par
+la constante `APP_VERSION` dans `hvpp_gui.py`.
+
+### Écriture de la mémoire Flash
+
+La case **Auto Erase**, située sous **Read Flash Memory**, est cochée par défaut
+à chaque démarrage. Avec cette option, **Write Flash Memory** efface la puce avant
+d'écrire le fichier HEX, puis vérifie l'écriture. Si l'effacement échoue,
+l'écriture est annulée et une erreur est affichée.
+
+Décochez cette case pour écrire sans effacement préalable : les bits déjà à 0
+ne peuvent alors pas repasser à 1. Cette option ne modifie pas l'écriture EEPROM.
+
+**Attention :** l'effacement utilise la commande **Erase Chip** ; il efface toute
+la Flash (pas seulement les adresses du fichier HEX) et peut également effacer
+l'EEPROM selon la configuration des fuses, notamment EESAVE.
+
 ## Puces supportées
 
 - ATMEGA8(A)(L)
@@ -91,6 +124,8 @@ ou double-cliquer sur le fichier `hvpp_gui.py`
 .
 ├── hvpp_gui.py           # Interface graphique principale
 ├── hvpp_programmer.py    # Module de communication avec le programmateur
+├── i18n.py               # Sélection de la langue et traduction des messages
+├── translations_fr.json # Catalogue français (à conserver avec l'application)
 ├── requirements.txt      # Dépendances Python
 └── README.md            # Ce fichier
 ```
@@ -125,6 +160,23 @@ Cette application est un portage Python de l'application C# originale pour amél
 - Python 3
 - tkinter (interface graphique)
 - pyserial (communication série)
+
+Les séquences mémoire sont exécutées par le programmeur, et non par la GUI :
+`WRITE_VERIFY_MEMORY` (écrire puis vérifier), `ERASE_WRITE_MEMORY` (effacer puis
+écrire) et `ERASE_WRITE_VERIFY_MEMORY` (effacer, écrire puis vérifier).
+Ce sont des commandes Python composites utilisant les commandes existantes du
+firmware ; aucune modification du protocole série n'est nécessaire.
+Chaque séquence s'arrête dès qu'une étape échoue ou qu'un arrêt est demandé.
+La GUI choisit la commande, lance le traitement et affiche son résultat.
+Le répartiteur `programmer_communicate` appelle directement les fonctions
+d'effacement, d'écriture et de vérification, sans se rappeler récursivement.
+
+**Tests ciblés :**
+```bash
+python3 -m unittest -v test_hvpp_gui
+```
+Les tests d'interface nécessitent un affichage graphique ; les autres tests
+s'exécutent sans matériel ni écran.
 
 ## Licence
 

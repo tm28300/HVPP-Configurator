@@ -3,156 +3,156 @@
     "low": [
       {
         "bits": [0, 1, 2, 3],
-        "label": "Source d'horloge",
+        "label": "Clock source",
         "values": {
-          "0": "Horloge externe",
-          "2": "Résonateur interne calibré 8 MHz",
-          "3": "Résonateur interne 128 kHz",
-          "4": "Quartz externe basse fréquence",
-          "5": "Quartz externe basse fréquence",
-          "6": "Quartz externe en mode pleine « aptitude »",
-          "7": "Quartz externe en mode pleine « aptitude »",
-          "8": "Quartz externe basse puissance 0,4 à 0,9 MHz",
-          "9": "Quartz externe basse puissance 0,4 à 0,9 MHz",
-          "10": "Quartz externe basse puissance 0,9 à 3 MHz",
-          "11": "Quartz externe basse puissance 0,9 à 3 MHz",
-          "12": "Quartz externe basse puissance 3 à 8 MHz",
-          "13": "Quartz externe basse puissance 3 à 8 MHz",
-          "14": "Quartz externe basse puissance 8 à 16 MHz",
-          "15": "Quartz externe basse puissance 8 à 16 MHz"
+          "0": "External clock",
+          "2": "Calibrated internal 8 MHz oscillator",
+          "3": "Internal 128 kHz oscillator",
+          "4": "External low-frequency crystal",
+          "5": "External low-frequency crystal",
+          "6": "External full-swing crystal",
+          "7": "External full-swing crystal",
+          "8": "External low-power crystal, 0.4 to 0.9 MHz",
+          "9": "External low-power crystal, 0.4 to 0.9 MHz",
+          "10": "External low-power crystal, 0.9 to 3 MHz",
+          "11": "External low-power crystal, 0.9 to 3 MHz",
+          "12": "External low-power crystal, 3 to 8 MHz",
+          "13": "External low-power crystal, 3 to 8 MHz",
+          "14": "External low-power crystal, 8 to 16 MHz",
+          "15": "External low-power crystal, 8 to 16 MHz"
         }
       },
       {
         "bits": [4, 5, 6],
-        "label": "Temps de démarrage",
+        "label": "Start-up time",
         "values": {
-          "0": "Démarrage 258CK, Reset 14CK + 4,1ms (résonateur céramique, montée d'alimentation rapide)",
-          "1": "Démarrage 258CK, Reset 14CK + 65ms (résonateur céramique, montée d'alimentation lente)",
-          "2": "Démarrage 1CK, Reset 14CK (résonateur céramique, BOD activé)",
-          "3": "Démarrage 1CK, Reset 14CK + 4,1ms (résonateur céramique, montée d'alimentation rapide)",
-          "4": "Démarrage 1CK, Reset 14CK + 65ms (résonateur céramique, montée d'alimentation lente)",
-          "5": "Démarrage 16CK, Reset 14CK (Quartz, BOD activé)",
-          "6": "Démarrage 16CK, Reset 14CK + 4,1ms (Quartz, montée d'alimentation rapide)",
-          "7": "Démarrage 16CK, Reset 14CK + 65ms (Quartz, montée d'alimentation lente)"
+          "0": "Start-up 258CK, Reset 14CK + 4.1ms (ceramic resonator, fast-rising power)",
+          "1": "Start-up 258CK, Reset 14CK + 65ms (ceramic resonator, slow-rising power)",
+          "2": "Start-up 1CK, Reset 14CK (ceramic resonator, BOD enabled)",
+          "3": "Start-up 1CK, Reset 14CK + 4.1ms (ceramic resonator, fast-rising power)",
+          "4": "Start-up 1CK, Reset 14CK + 65ms (ceramic resonator, slow-rising power)",
+          "5": "Start-up 16CK, Reset 14CK (crystal, BOD enabled)",
+          "6": "Start-up 16CK, Reset 14CK + 4.1ms (crystal, fast-rising power)",
+          "7": "Start-up 16CK, Reset 14CK + 65ms (crystal, slow-rising power)"
         }
       },
       {
         "bits": [6],
-        "label": "Sortie horloge CKOUT",
+        "label": "CKOUT clock output",
         "values": {
-          "0": "Sortie de l'horloge sur la pin CKOUT",
-          "1": "Pas de sortie de l'horloge"
+          "0": "Clock output on the CKOUT pin",
+          "1": "No clock output"
         }
       },
       {
         "bits": [7],
-        "label": "Division horloge",
+        "label": "Clock division",
         "values": {
-          "0": "Division de l'horloge par 8",
-          "1": "Pas de division de l'horloge"
+          "0": "Clock divided by 8",
+          "1": "No clock division"
         }
       }
     ],
     "high": [
       {
         "bits": [0],
-        "label": "Vecteur de reset",
+        "label": "Reset vector",
         "values": {
-          "0": "Vecteur reset vers le boot loader",
-          "1": "Vecteur reset vers l’application"
+          "0": "Reset vector to boot loader",
+          "1": "Reset vector to application"
         }
       },
       {
         "bits": [1, 2],
-        "label": "Taille du bootloader",
+        "label": "Bootloader size",
         "values": {
-          "0": "Bootloader 1024 mots – 0x1C00",
-          "1": "Bootloader 512 mots – 0x1E00",
-          "2": "Bootloader 256 mots – 0x1F00",
-          "3": "Bootloader 128 mots – 0x1F80"
+          "0": "Bootloader 1024 words - 0x1C00",
+          "1": "Bootloader 512 words - 0x1E00",
+          "2": "Bootloader 256 words - 0x1F00",
+          "3": "Bootloader 128 words - 0x1F80"
         }
       },
       {
         "bits": [3],
-        "label": "Conservation EEPROM",
+        "label": "EEPROM preservation",
         "values": {
-          "0": "EEPROM préservée lors de la réinitialisation du µC",
-          "1": "EEPROM effacée lors de la réinitialisation du µC"
+          "0": "EEPROM preserved during microcontroller reset",
+          "1": "EEPROM erased during microcontroller reset"
         }
       },
       {
         "bits": [4],
         "label": "Watchdog",
         "values": {
-          "0": "Horloge watchdog toujours activée",
-          "1": "Horloge watchdog non activée"
+          "0": "Watchdog clock always enabled",
+          "1": "Watchdog clock not enabled"
         }
       },
       {
         "bits": [5],
-        "label": "Programmation série (SPI)",
+        "label": "Serial programming (SPI)",
         "values": {
-          "0": "Activer le chargement des programmes et données via le port série",
-          "1": "Désactiver le chargement des programmes et données via le port série"
+          "0": "Enable program and data loading via the serial port",
+          "1": "Disable program and data loading via the serial port"
         }
       },
       {
         "bits": [6],
         "label": "JTAG",
         "values": {
-          "0": "Activer JTAG",
-          "1": "Désactiver JTAG"
+          "0": "Enable JTAG",
+          "1": "Disable JTAG"
         }
       },
       {
         "bits": [7],
         "label": "OCD (On-Chip Debug)",
         "values": {
-          "0": "Activer OCD",
-          "1": "Désactiver OCD"
+          "0": "Enable OCD",
+          "1": "Disable OCD"
         }
       }
     ],
     "ext": [
       {
         "bits": [0, 1, 2],
-        "label": "Niveau Brown-Out Detection",
+        "label": "Brown-out detection level",
         "values": {
-          "4": "4,3 V",
-          "5": "2,7 V",
-          "6": "1,8 V",
-          "7": "Désactivé"
+          "4": "4.3 V",
+          "5": "2.7 V",
+          "6": "1.8 V",
+          "7": "Disabled"
         }
       }
     ],
     "lock": [
       {
         "bits": [0, 1],
-        "label": "Protection mémoire",
+        "label": "Memory protection",
         "values": {
-          "0": "Programmation et lecture des mémoires Flash et EEPROM bloqués en mode Parallèle, JTAG et Série et programmation des Fuse bloquée en mode Parallèle et Série",
-          "2": "Programmation des mémoires Flash et EEPROM et la programmation des Fuse bloqués en mode Parallèle et Série",
-          "3": "Pas de blocage de lecture/programmation des mémoires Flash et EEPROM et des fuse"
+          "0": "Flash and EEPROM programming and reading blocked in Parallel, JTAG and Serial modes; fuse programming blocked in Parallel and Serial modes",
+          "2": "Flash, EEPROM and fuse programming blocked in Parallel and Serial modes",
+          "3": "No restrictions on Flash, EEPROM and fuse reading/programming"
         }
       },
       {
         "bits": [2, 3],
-        "label": "Protection Application",
+        "label": "Application protection",
         "values": {
-          "0": "(E)LPM exécutée depuis la section Boot Loader est bloqué pour lire la section Application. Si les vecteurs d'interruption sont placés dans la section Boot Loader, les interruptions sont désactivées pendant l'exécution depuis la section Application.",
-          "1": "SPM est bloqué pour écrire dans la section Application, et (E)LPM exécutée depuis la section Boot Loader est bloqué pour lire la section Application. Si les vecteurs d'interruption sont placés dans la section Boot Loader, les interruptions sont désactivées pendant l'exécution depuis la section Application.",
-          "2": "SPM est bloqué pour l'écriture de la mémoire Application",
-          "3": "Pas de blocage SPM/(E)LPM pour l'accès à la section Application"
+          "0": "(E)LPM from the Boot Loader section cannot read the Application section. If interrupt vectors are in the Boot Loader section, interrupts are disabled while executing from the Application section.",
+          "1": "SPM cannot write to the Application section, and (E)LPM from the Boot Loader section cannot read the Application section. If interrupt vectors are in the Boot Loader section, interrupts are disabled while executing from the Application section.",
+          "2": "SPM cannot write to Application memory",
+          "3": "No SPM/(E)LPM restrictions on access to the Application section"
         }
       },
       {
         "bits": [4, 5],
-        "label": "Protection Boot Loader",
+        "label": "Boot Loader protection",
         "values": {
-          "0": "(E)LPM exécutée depuis la section Boot Loader est bloqué pour lire la section Application. Si les vecteurs d'interruption sont placés dans la section Boot Loader, les interruptions sont désactivées pendant l'exécution depuis la section Application.",
-          "1": "SPM est bloqué pour écrire dans la section Boot Loader, et (E)LPM exécutée depuis la section application est bloqué pour lire la section Boot Loader. Si les vecteurs d'interruption sont placés dans la section Application, les interruptions sont désactivées pendant l'exécution depuis la section Boot Loader.",
-          "2": "SPM est bloqué pour l'écriture de la section Boot Loader",
-          "3": "Pas de blocage SPM/(E)LPM pour l'accès à la section Boot Loader"
+          "0": "(E)LPM from the Boot Loader section cannot read the Application section. If interrupt vectors are in the Boot Loader section, interrupts are disabled while executing from the Application section.",
+          "1": "SPM cannot write to the Boot Loader section, and (E)LPM from the Application section cannot read the Boot Loader section. If interrupt vectors are in the Application section, interrupts are disabled while executing from the Boot Loader section.",
+          "2": "SPM cannot write to the Boot Loader section",
+          "3": "No SPM/(E)LPM restrictions on access to the Boot Loader section"
         }
       }
     ]
