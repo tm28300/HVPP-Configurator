@@ -15,7 +15,7 @@ from hvpp_programmer import AtmelHighVoltageParallelProgrammer, HVPPCommand, Wri
 from i18n import LANGUAGE, _
 import serial
 
-APP_VERSION = "1.0"
+APP_VERSION = "1.4"
 
 # Debug messages control variable
 DEBUG_PRINT = False
